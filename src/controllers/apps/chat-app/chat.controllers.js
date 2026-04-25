@@ -469,13 +469,32 @@ const leaveGroupChat = asyncHandler(async (req, res) => {
     throw new ApiError(400, "You are not a part of this group chat");
   }
 
+  const updatePayload = {
+    $pull: {
+      participants: req.user?._id, // leave the group
+    },
+  };
+
+  if (groupChat.admin?.toString() === req.user._id.toString()) {
+    const remainingParticipants = existingParticipants.filter(
+      (participant) => participant.toString() !== req.user._id.toString()
+    );
+
+    if (remainingParticipants.length === 0) {
+      throw new ApiError(
+        400,
+        "You are the last participant in this group chat. Please delete the group chat instead of leaving."
+      );
+    } else {
+      updatePayload.$set = {
+        admin: remainingParticipants[0],
+      };
+    }
+  }
+
   const updatedChat = await Chat.findByIdAndUpdate(
     chatId,
-    {
-      $pull: {
-        participants: req.user?._id, // leave the group
-      },
-    },
+    updatePayload,
     { new: true }
   );
 
